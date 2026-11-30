@@ -1,0 +1,4 @@
+example,left,right,distance
+Accepted consecutive pair,0005/0000000000.png,0005/0000000001.png,0
+Missed consecutive pair,0011/0000000014.png,0011/0000000015.png,11
+Closest cross-drive pair (threshold stress test),0011/0000000014.png,0048/0000000004.png,16

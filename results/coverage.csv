@@ -1,0 +1,5 @@
+time,weather,frames,unique_sha256,dhash_groups,drives,target_drives,gap
+day,dry,60,60,25,3,3,0
+day,rain,0,0,0,0,3,3
+night,dry,0,0,0,0,3,3
+night,rain,0,0,0,0,3,3
