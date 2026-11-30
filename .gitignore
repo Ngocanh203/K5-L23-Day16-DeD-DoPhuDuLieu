@@ -1,0 +1,9 @@
+# Downloaded source images and local Python files
+data/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+.ipynb_checkpoints/
