@@ -1,20 +1,47 @@
 """Fetch only the ZIP ranges required to extract the selected KITTI frames."""
 import io
 import re
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from http.client import IncompleteRead
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DRIVES = ('0005', '0011', '0048')
 FRAME_COUNT = 20
 BUCKET = 'https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data'
+RANGE_ATTEMPTS = 3
+RETRYABLE_HTTP_STATUS = {408, 429, 500, 502, 503, 504}
 
 
 def source_url(drive):
     name = f'2011_09_26_drive_{drive}'
     return f'{BUCKET}/{name}/{name}_sync.zip'
+
+
+def fetch_range(url, interval):
+    request = urllib.request.Request(url, headers={'Range': f'bytes={interval}'})
+    for attempt in range(1, RANGE_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=45) as response:
+                response_range = response.headers.get('Content-Range', '')
+                if response.status != 206 or not re.fullmatch(rf'bytes {interval}/\d+', response_range):
+                    raise OSError(f'Unexpected response to byte range {interval}: {response_range}')
+                return response.read(), response_range
+        except urllib.error.HTTPError as error:
+            if error.code not in RETRYABLE_HTTP_STATUS or attempt == RANGE_ATTEMPTS:
+                raise
+            error.close()
+        except urllib.error.URLError as error:
+            if attempt == RANGE_ATTEMPTS or not isinstance(error.reason, (ConnectionError, TimeoutError)):
+                raise
+        except (ConnectionError, TimeoutError, IncompleteRead):
+            if attempt == RANGE_ATTEMPTS:
+                raise
+        time.sleep(2 ** (attempt - 1))
 
 
 class RemoteZip(io.RawIOBase):
@@ -24,16 +51,8 @@ class RemoteZip(io.RawIOBase):
         self.url = url
         self.position = 0
         self.cache = {}
-        _, response_range = self.fetch('0-0')
+        _, response_range = fetch_range(self.url, '0-0')
         self.length = int(response_range.rsplit('/', 1)[1])
-
-    def fetch(self, interval):
-        request = urllib.request.Request(self.url, headers={'Range': f'bytes={interval}'})
-        with urllib.request.urlopen(request, timeout=45) as response:
-            response_range = response.headers.get('Content-Range', '')
-            if response.status != 206 or not re.fullmatch(rf'bytes {interval}/\d+', response_range):
-                raise OSError(f'Unexpected response to byte range {interval}: {response_range}')
-            return response.read(), response_range
 
     def seekable(self):
         return True
@@ -50,7 +69,7 @@ class RemoteZip(io.RawIOBase):
 
     def read_chunk(self, start):
         stop = min(self.length, start + self.chunk_size) - 1
-        return self.fetch(f'{start}-{stop}')[0]
+        return fetch_range(self.url, f'{start}-{stop}')[0]
 
     def read(self, size=-1):
         end = self.length if size < 0 else min(self.length, self.position + size)

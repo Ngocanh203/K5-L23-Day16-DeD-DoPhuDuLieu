@@ -1,5 +1,5 @@
 threshold,consecutive_flagged,consecutive_total,cross_drive_flagged,cross_drive_total
-4,20,57,0,1200
-8,49,57,0,1200
-12,57,57,0,1200
-16,57,57,4,1200
+4,115,228,0,4800
+8,197,228,0,4800
+12,222,228,0,4800
+16,224,228,6,4800
