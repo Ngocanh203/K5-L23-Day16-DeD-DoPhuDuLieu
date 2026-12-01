@@ -7,3 +7,7 @@ venv/
 .env
 .env.*
 .ipynb_checkpoints/
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
